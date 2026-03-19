@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Japanese Flashcards</title>
+  <style>
+    body {
+      font-family: Arial;
+      text-align: center;
+      padding: 20px;
+    }
+    img {
+      max-width: 200px;
+      margin-top: 20px;
+      margin:20px auto;
+      
+    }
+    .card {
+      font-size: 80px;
+      margin: 40px;
+    }
+    .answer {
+      font-size: 40px;
+      display: none; 
+      margin: 20px;
+    }
+    button {
+      font-size: 20px;
+      padding: 10px 20px;
+      margin: 10px;
+    }
+    .image-container {
+      position: relative;
+      display: inline-block;
+    }
+
+    .base-image {
+      max-width: 200px;
+      display: block;
+    }
+
+    .overlay-image {
+        max-width: 200px;
+      display: block;
+      /* position: absolute;
+      top: 0;
+      left: 0;
+      max-width: 200px; */
+    }
+  </style>
+</head>
+
+<body>
+
+<h1>Japanese Flashcards</h1>
+
+<div class="card" id="card" style="display:none;"></div>
+<div class="answer" id="answer" ></div>
+<div class="image-container">
+  <img id="baseimage" style="display: none;" class="base-image">
+  <img id="ansimage" style="display: none;" class="overlay-image">
+</div>
+
+<br>
+
+<button onclick="showAnswer()">Show Answer</button>
+<br>
+<button onclick="markCorrect()">✔ Correct</button>
+<button onclick="markWrong()">❌ Wrong</button>
+
+<!-- <img id="image" style="display:none;" /> -->
+<script>
+console.log("Script started");
+let cards = [];
+
+fetch("cards.csv")
+  .then(res => res.text())
+  .then(data => {
+    let rows = data.split("\n").slice(1);
+
+    cards = rows.map(row => {
+      let [char, answer,interval,repetitions] = row.split(",");
+      return {
+        char: char.trim(),
+        //answer: answer.trim(),
+        answer: answer,
+        interval: Number(interval) || 1,
+        repetitions: Number(repetitions) || 0,
+        ease: 2.5 // default value
+      };
+    });
+
+    // 🔹 Load saved progress
+    let saved = JSON.parse(localStorage.getItem("cards"));
+    if(saved) cards = saved;
+
+    startApp();
+  });
+
+function startApp(){
+  nextCard();
+}
+
+
+
+
+
+// 🔹 Add SRS fields if missing
+cards.forEach(c => {
+  if(!c.interval) c.interval = 1;
+  if(!c.repetitions) c.repetitions = 0;
+});
+
+let current;
+
+function nextCard(){
+
+  // 🔹 Weight cards by interval (lower interval = more frequent)
+  let weighted = [];
+
+  cards.forEach(c => {
+    let weight = Math.max(1, 10 - c.interval); // smaller interval = higher weight
+
+    for(let i = 0; i < weight; i++){
+      weighted.push(c);
+    }
+  });
+
+  current = weighted[Math.floor(Math.random() * weighted.length)];
+
+  document.getElementById("card").innerText = current.char;
+  document.getElementById("answer").innerText = current.answer;
+
+//   document.getElementById("image").src = "images/" + current.answer + ".png";
+//   console.log("Loading image:", "images/" + current.answer + ".png");
+
+  document.getElementById("baseimage").src = "images/" + current.answer + ".png";
+  console.log("Loading image:", "images/" + current.answer + ".png");
+
+  document.getElementById("ansimage").src = "images/" + current.answer + " ans.png";
+  console.log("Loading image:", "images/" + current.answer + " ans.png");
+
+  document.getElementById("answer").style.display ="none"; //swap block and none - block is visible
+//   document.getElementById("image").style.display = "block"; //swap block and none - block is visible
+
+  document.getElementById("baseimage").style.display ="block"; //swap block and none - block is visible
+  document.getElementById("ansimage").style.display = "none"; //swap block and none - block is visible
+  
+}
+
+// 🔹 Show answer
+function showAnswer(){
+  document.getElementById("answer").style.display = "block";
+//   document.getElementById("image").style.display = "none";
+  document.getElementById("baseimage").style.display = "none";
+  document.getElementById("ansimage").style.display = "block";
+  
+}
+
+// 🔹 Correct (SM-2 simplified)
+function markCorrect(){
+  current.repetitions++;
+
+  if(current.repetitions === 1) current.interval = 1;
+  else if(current.repetitions === 2) current.interval = 3;
+  else current.interval = Math.round(current.interval * 2.5);
+
+    save();
+  nextCard();
+}
+
+// 🔹 Wrong
+function markWrong(){
+  current.repetitions = 0;
+  current.interval = 1;
+  save();
+  nextCard();
+}
+
+// 🔹 Save progress
+function save(){
+  localStorage.setItem("cards", JSON.stringify(cards));
+}
+
+// 🔹 Start
+//handled after loading CSC -- nextCard();
+
+</script>
+
+</body>
+</html>
